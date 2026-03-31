@@ -44,7 +44,7 @@ COPY --from=requirements --chown=mqtt_io /home/mqtt_io/venv ./venv
 COPY --from=requirements /requirements.txt ./
 RUN venv/bin/python -m pip install --no-cache-dir --upgrade pip
 RUN venv/bin/pip install --no-cache-dir setuptools
-RUN venv/bin/pip install --no-cache-dir RPi.GPIO adafruit-blinka
+RUN venv/bin/pip install --no-cache-dir RPi.GPIO adafruit-blinka adafruit-circuitpython-mcp230xx
 RUN venv/bin/pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=mqtt_io mqtt_io mqtt_io
