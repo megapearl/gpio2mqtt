@@ -37,7 +37,12 @@ runtime dependency download or reconnect loop.
 - **WHEN** logs, container metadata, MQTT connectivity and the three Home
   Assistant contact entities are checked
 - **THEN** the expected release runs, MQTT connects once, all initial contact
-  values are present and no install or reconnect failure is observed
+   values are present and no install or reconnect failure is observed
+
+#### Scenario: Portainer responds before container replacement completes
+- **WHEN** the update API returns while the old container is still visible
+- **THEN** acceptance waits within a bounded deadline for the new container
+  before checking its health and revision through container inspection
 
 ### Requirement: The previous deployment can be restored
 The pre-update stack file and previous local image SHALL be retained for
@@ -47,7 +52,7 @@ NOT pull images or prune other services.
 #### Scenario: Acceptance fails after the update
 - **WHEN** rollback is requested
 - **THEN** the saved stack file is submitted with its original environment and
-  flags, and gpio2mqtt again runs `megapearl/gpio2mqtt:latest` from local storage
+  flags, and gpio2mqtt again runs the snapshot's previous image from local storage
 
 ### Requirement: Deployment evidence is sanitized and reproducible
 The project SHALL document the release tag, source revision, target stack and

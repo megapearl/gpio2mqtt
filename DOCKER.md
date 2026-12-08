@@ -3,23 +3,23 @@
 This fork carries a small, reproducible Raspberry Pi-oriented image based on
 `python:3.10.20-slim-trixie`.
 
-## Release v0.1.2
+## Current release v0.1.4
 
 | Item | Value |
 |---|---|
 | Upstream application baseline | mqtt-io 2.7.0 |
-| Fork release | `v0.1.2` |
-| Fixed image | `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2` |
+| Fork release | `v0.1.4` |
+| Fixed image | `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.4` |
 | Additional registry tags | `latest`, `master` (not used by the stack) |
-| Registry manifest | `sha256:54286ccb54b3c6bce8da3c5f52285394960a115bc271356556b4cf8335a1caae` |
+| Registry manifest | `sha256:88b5410deb32df40680a7b344c6d2e53ee9dd9c649a372d79222ebb8ce8c8569` |
 | Deployment architecture | `linux/arm64` |
 | Portainer | 3.1.0, stack 4, endpoint 2, service `gpio2mqtt` |
 
 Observed registry and acceptance evidence is recorded in
-[`deploy/release-v0.1.2.md`](deploy/release-v0.1.2.md).
+[`deploy/release-v0.1.4.md`](deploy/release-v0.1.4.md).
 
 The fixed tag identifies one reviewed source revision. The image's
-`org.opencontainers.image.version` label is `v0.1.2` and its
+`org.opencontainers.image.version` label is `v0.1.4` and its
 `org.opencontainers.image.revision` label is the full source Git SHA. The stack
 uses the fixed tag so a later `latest` push cannot change the next recreation.
 
@@ -123,7 +123,7 @@ for the hook and binfmt details.
 
 Set the Portainer key through the broker helper and run the existing rollback
 CLI in a release image. For example, to restore the snapshot captured before
-`v0.1.3` on shed-storage:
+`v0.1.4` on shed-storage:
 
 ```bash
 export PORTAINER_API_KEY="$(/mnt/storage/projects/scripts/portainer-api-key.sh)"
@@ -132,10 +132,10 @@ docker run --rm -i --network host --user root \
   -e PYTHONPATH=/mnt/storage/projects/gpio2mqtt \
   -v /mnt/storage/projects:/mnt/storage/projects:ro \
   -v /root/.gpio2mqtt-release:/root/.gpio2mqtt-release \
-  shed-git.flissinger.com/donald/gpio2mqtt:v0.1.3 \
+  shed-git.flissinger.com/donald/gpio2mqtt:v0.1.4 \
   venv/bin/python \
   /mnt/storage/projects/gpio2mqtt/deploy/portainer/gpio2mqtt_stack.py rollback \
-  --backup /root/.gpio2mqtt-release/v0.1.3-before.json
+  --backup /root/.gpio2mqtt-release/v0.1.4-before.json
 ```
 
 Do not use `latest` for this command: the rollback helper and snapshot belong to
@@ -196,7 +196,7 @@ new image used; no stack-wide pull or prune is requested.
 
 Verify:
 
-- container health and the expected image ID, `v0.1.2` label and full Git SHA;
+- container health and the expected image ID, release version label and full Git SHA;
 - `pip check` and MCP23017/serial requirement checks with `--network none`;
 - no GCC and no runtime dependency installation in the logs;
 - one MQTT/mTLS connection and no reconnect loop;
