@@ -61,9 +61,14 @@ Hardware support is provided by specific GPIO, Sensor and Stream modules. It's e
 
 ## Installation
 
-_Requires Python 3.6+_
+_Requires Python 3.9+_
 
 `pip3 install mqtt-io`
+
+## Docker
+
+See the [Docker build and runtime notes](DOCKER.md) for this fork's locked,
+multi-stage Raspberry Pi image.
 
 ## Execution
 

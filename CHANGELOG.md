@@ -1,5 +1,11 @@
 Unreleased
 ==========
+- Use a locked, multi-stage Docker build without a runtime compiler and add
+  OCI source/version labels.
+- Batch same-interval MCP23017 polling into one GPIO register read and bound
+  hardware executor concurrency.
+- Honor stream `read` and `write` flags independently.
+- Run stream and runtime regression tests from tox.
 
 2.7.0 - 2026-10-17
 ==================

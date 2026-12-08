@@ -22,7 +22,9 @@ class GenericStream(ABC):
 
     def __init__(self, config: ConfigType):
         self.config = config
-        self.executor = ThreadPoolExecutor()
+        # A stream represents one physical device; concurrent worker threads
+        # cannot improve throughput and only make access ordering less clear.
+        self.executor = ThreadPoolExecutor(max_workers=1)
         self._io_lock = threading.Lock()
         try:
             self.setup_module()

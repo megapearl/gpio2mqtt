@@ -5,7 +5,7 @@ MCP23017 IO expander
 from __future__ import absolute_import
 
 import logging
-from typing import List, Optional, cast
+from typing import Dict, Iterable, List, Optional, cast
 
 from ...types import ConfigType, PinType
 from . import GenericGPIO, InterruptEdge, InterruptSupport, PinDirection, PinPUD
@@ -31,6 +31,9 @@ class GPIO(GenericGPIO):
         | InterruptSupport.INTERRUPT_PIN
         | InterruptSupport.SET_TRIGGERS
     )
+    SUPPORTS_BATCHED_POLLING = True
+    # Polls and output read-modify-write cycles share one I2C device.
+    EXECUTOR_MAX_WORKERS = 1
     PIN_SCHEMA = {
         "pin": {"type": 'integer', "required": True, "min": 0, "max": 15},
     }
@@ -112,7 +115,15 @@ class GPIO(GenericGPIO):
         self.io.get_pin(pin).value = value
 
     def get_pin(self, pin: PinType) -> bool:
-        return bool(self.io.get_pin(pin).value)
+        return self.get_pins((pin,))[pin]
+
+    def get_pins(self, pins: Iterable[PinType]) -> Dict[PinType, bool]:
+        """Read all requested pins from the single 16-bit GPIO register."""
+        gpio_register = self.io.gpio
+        return {
+            pin: bool(gpio_register & (1 << cast(int, pin)))
+            for pin in pins
+        }
 
     def get_int_pins(self) -> List[PinType]:
         return cast(List[PinType], self.io.int_flag)

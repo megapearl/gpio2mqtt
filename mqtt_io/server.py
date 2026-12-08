@@ -330,48 +330,50 @@ class MqttIo:  # pylint: disable=too-many-instance-attributes
             )
             self.stream_modules[stream_conf["name"]] = stream_module
 
-            self.transient_tasks.append(
-                self.loop.create_task(self.stream_poller(stream_module, stream_conf))
-            )
-
-            async def create_stream_output_queue(
-                stream_conf: ConfigType = stream_conf,
-            ) -> None:
-                """
-                Set up a stream output queue.
-                """
-                queue = asyncio.Queue()  # type: asyncio.Queue[bytes]
-                self.stream_output_queues[stream_conf["name"]] = queue
-
-            self.loop.run_until_complete(create_stream_output_queue())
-
-            # Queue a stream output loop task
-            self.transient_tasks.append(
-                self.loop.create_task(
-                    # Use partial to avoid late binding closure
-                    partial(
-                        self.stream_output_loop,
-                        stream_module,
-                        stream_conf,
-                        self.stream_output_queues[stream_conf["name"]],
-                    )()
+            if stream_conf["read"]:
+                self.transient_tasks.append(
+                    self.loop.create_task(self.stream_poller(stream_module, stream_conf))
                 )
-            )
+
+            if stream_conf["write"]:
+
+                async def create_stream_output_queue(
+                    stream_conf: ConfigType = stream_conf,
+                ) -> None:
+                    """Set up a stream output queue."""
+                    queue = asyncio.Queue()  # type: asyncio.Queue[bytes]
+                    self.stream_output_queues[stream_conf["name"]] = queue
+
+                self.loop.run_until_complete(create_stream_output_queue())
+
+                # Queue a stream output loop task
+                self.transient_tasks.append(
+                    self.loop.create_task(
+                        # Use partial to avoid late binding closure
+                        partial(
+                            self.stream_output_loop,
+                            stream_module,
+                            stream_conf,
+                            self.stream_output_queues[stream_conf["name"]],
+                        )()
+                    )
+                )
 
         # Subscribe call back funktion: Subscribe to stream send topics
         async def subscribe_callback(event: StreamDataSubscribeEvent) -> None:
             sub_topics: List[str] = []
             for stream_conf in self.config["stream_modules"]:
-                sub_topics.append(
-                    "/".join(
-                        (
-                            self.config["mqtt"]["topic_prefix"],
-                            STREAM_TOPIC,
-                            stream_conf["name"],
-                            SEND_SUFFIX,
+                if stream_conf["write"]:
+                    sub_topics.append(
+                        "/".join(
+                            (
+                                self.config["mqtt"]["topic_prefix"],
+                                STREAM_TOPIC,
+                                stream_conf["name"],
+                                SEND_SUFFIX,
+                            )
                         )
                     )
-                )
 
             if sub_topics:
                 self.mqtt_task_queue.put_nowait(
@@ -418,6 +420,7 @@ class MqttIo:  # pylint: disable=too-many-instance-attributes
 
         self.event_bus.subscribe(DigitalInputChangedEvent, publish_callback)
 
+        poller_groups: Dict[Tuple[GenericGPIO, float], List[ConfigType]] = {}
         for in_conf in self.config["digital_inputs"]:
             gpio_module = self.gpio_modules[in_conf["module"]]
             in_conf = validate_and_normalise_digital_input_config(in_conf, gpio_module)
@@ -433,11 +436,16 @@ class MqttIo:  # pylint: disable=too-many-instance-attributes
             if interrupt is None or (
                 interrupt_for and in_conf["poll_when_interrupt_for"]
             ):
-                self.transient_tasks.append(
-                    self.loop.create_task(
-                        partial(self.digital_input_poller, gpio_module, in_conf)()
+                if interrupt is None and gpio_module.SUPPORTS_BATCHED_POLLING:
+                    poller_groups.setdefault(
+                        (gpio_module, in_conf["poll_interval"]), []
+                    ).append(in_conf)
+                else:
+                    self.transient_tasks.append(
+                        self.loop.create_task(
+                            partial(self.digital_input_poller, gpio_module, in_conf)()
+                        )
                     )
-                )
 
             if interrupt:
                 edge = {
@@ -457,6 +465,18 @@ class MqttIo:  # pylint: disable=too-many-instance-attributes
                 gpio_module.setup_interrupt_internal(
                     in_conf["pin"], edge, in_conf, callback=callback
                 )
+
+        for (gpio_module, poll_interval), in_configs in poller_groups.items():
+            if len(in_configs) == 1:
+                poller = partial(self.digital_input_poller, gpio_module, in_configs[0])
+            else:
+                poller = partial(
+                    self.digital_input_group_poller,
+                    gpio_module,
+                    in_configs,
+                    poll_interval,
+                )
+            self.transient_tasks.append(self.loop.create_task(poller()))
 
     def _init_digital_outputs(self) -> None:
         """
@@ -894,6 +914,28 @@ class MqttIo:  # pylint: disable=too-many-instance-attributes
             await self._handle_digital_input_value(in_conf, value, last_value)
             last_value = value
             await asyncio.sleep(in_conf["poll_interval"])
+
+    async def digital_input_group_poller(
+        self,
+        module: GenericGPIO,
+        in_configs: List[ConfigType],
+        poll_interval: float,
+    ) -> None:
+        """Poll same-interval inputs with one batched read per GPIO module."""
+        last_values: Dict[str, Optional[bool]] = {
+            in_conf["name"]: None for in_conf in in_configs
+        }
+        pins = [in_conf["pin"] for in_conf in in_configs]
+        while True:
+            values = await module.async_get_pins(pins)
+            for in_conf in in_configs:
+                name = in_conf["name"]
+                value = values[in_conf["pin"]]
+                await self._handle_digital_input_value(
+                    in_conf, value, last_values[name]
+                )
+                last_values[name] = value
+            await asyncio.sleep(poll_interval)
 
     async def _reopen_stream(
         self, module: GenericStream, stream_conf: ConfigType

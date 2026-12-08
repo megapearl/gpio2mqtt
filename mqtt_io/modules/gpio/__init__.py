@@ -91,6 +91,8 @@ class GenericGPIO(abc.ABC):  # pylint: disable=too-many-instance-attributes
     """
 
     INTERRUPT_SUPPORT = InterruptSupport.NONE
+    SUPPORTS_BATCHED_POLLING = False
+    EXECUTOR_MAX_WORKERS: Optional[int] = None
 
     def __init__(self, config: ConfigType):
         self.config = config
@@ -102,7 +104,7 @@ class GenericGPIO(abc.ABC):  # pylint: disable=too-many-instance-attributes
         self.pullup_map: Dict[PinPUD, Any] = {}
         self.interrupt_edge_map: Dict[InterruptEdge, Any] = {}
 
-        self.executor = ThreadPoolExecutor()
+        self.executor = ThreadPoolExecutor(max_workers=self.EXECUTOR_MAX_WORKERS)
         self.setup_module()
 
     @abc.abstractmethod
@@ -266,6 +268,15 @@ class GenericGPIO(abc.ABC):  # pylint: disable=too-many-instance-attributes
         """
         loop = asyncio.get_event_loop()
         return await loop.run_in_executor(self.executor, self.get_pin, pin)
+
+    def get_pins(self, pins: Iterable[PinType]) -> Dict[PinType, bool]:
+        """Read several pins, batched by modules that can share one register read."""
+        return {pin: self.get_pin(pin) for pin in pins}
+
+    async def async_get_pins(self, pins: Iterable[PinType]) -> Dict[PinType, bool]:
+        """Read several pins without blocking the event loop."""
+        loop = asyncio.get_event_loop()
+        return await loop.run_in_executor(self.executor, self.get_pins, pins)
 
     def get_interrupt_value(self, pin: PinType, *args: Any, **kwargs: Any) -> bool:
         """

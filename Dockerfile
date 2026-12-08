@@ -1,53 +1,41 @@
-# If you get issues along the lines of:
-# "Error while loading /usr/sbin/dpkg-split: No such file or directory"
-# when building multiarch using buildx, then try this:
-# https://github.com/docker/buildx/issues/495#issuecomment-761562905
+FROM python:3.10.20-slim-trixie AS base
 
-FROM python:3.11-slim-bookworm AS base
-
-ENV LANG C.UTF-8
-ENV LC_ALL C.UTF-8
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 
-FROM base AS requirements
+FROM base AS build
 
-# On linux/arm/v7 the cryptography package has no binary wheel, so we need its build
-# dependencies. For rust, install the latest from rustup to avoid issues.
-ARG TARGETPLATFORM
-RUN if [ "${TARGETPLATFORM}" = "linux/arm/v7" ]; then \
-        apt-get update && \
-        apt-get install -y lsb-release curl g++ pkg-config libssl-dev libffi-dev && \
-        \
-        (curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y) \
-    fi
-ENV PATH="/root/.cargo/bin:${PATH}"
+# Native extensions are built here so no compiler or build headers end up in
+# the runtime image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
 
-
-COPY pyproject.toml ./
-RUN pip install --no-cache-dir poetry poetry-plugin-export && \
-    poetry export -o /requirements.txt && \
-    mkdir -p /home/mqtt_io && \
-    python -m venv /home/mqtt_io/venv && \
-    /home/mqtt_io/venv/bin/pip install wheel
+COPY requirements.docker.txt /tmp/requirements.docker.txt
+RUN python -m venv /home/mqtt_io/venv \
+    && /home/mqtt_io/venv/bin/pip install --no-cache-dir wheel==0.48.0 \
+    && /home/mqtt_io/venv/bin/pip install --no-cache-dir \
+        -r /tmp/requirements.docker.txt
 
 
-FROM base
+FROM base AS runtime
 
-# Install gcc so packages installed durring runtime may be build
-RUN apt-get update && apt-get install -y gcc && gcc --version
+ARG APP_VERSION=2.7.0
+ARG GIT_SHA=unknown
+LABEL org.opencontainers.image.title="gpio2mqtt" \
+      org.opencontainers.image.description="GPIO, sensors and serial streams to MQTT" \
+      org.opencontainers.image.source="https://github.com/megapearl/gpio2mqtt" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${GIT_SHA}"
 
 RUN useradd -m -s /bin/bash mqtt_io
 USER mqtt_io
 WORKDIR /home/mqtt_io
 
-COPY --from=requirements --chown=mqtt_io /home/mqtt_io/venv ./venv
-COPY --from=requirements /requirements.txt ./
-RUN venv/bin/python -m pip install --no-cache-dir --upgrade pip
-RUN venv/bin/pip install --no-cache-dir setuptools
-RUN venv/bin/pip install --no-cache-dir RPi.GPIO adafruit-blinka adafruit-circuitpython-mcp230xx
-RUN venv/bin/pip install --no-cache-dir -r requirements.txt
+COPY --from=build --chown=mqtt_io:mqtt_io /home/mqtt_io/venv ./venv
+COPY --chown=mqtt_io:mqtt_io mqtt_io mqtt_io
 
-COPY --chown=mqtt_io mqtt_io mqtt_io
-RUN gcc --version
-
-CMD [ "venv/bin/python", "-m", "mqtt_io", "/config.yml" ]
+CMD ["venv/bin/python", "-m", "mqtt_io", "/config.yml"]

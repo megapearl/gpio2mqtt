@@ -63,8 +63,9 @@ instance/
 # PyCharm
 .idea/
 
-# VS Code
+# VS Code and agent tooling
 .vscode/
+.serena/
 
 # Environment variable files
 .env
