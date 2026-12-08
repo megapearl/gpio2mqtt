@@ -1,5 +1,9 @@
 Unreleased
 ==========
+- Nothing!
+
+v0.1.2 - 2026-12-08
+===================
 - Initialize OpenSpec and document the fork delta, fixed `v0.1.2` Gitea release,
   native arm64 publication and Portainer 3.1.0 deployment/rollback procedure.
 - Use a locked, multi-stage Docker build without a runtime compiler and add
@@ -8,6 +12,9 @@ Unreleased
   hardware executor concurrency.
 - Honor stream `read` and `write` flags independently.
 - Run stream and runtime regression tests from tox.
+- Deploy `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2` through the cupboard
+  Portainer API, verify healthy MQTT/contact behavior and reduce the measured
+  CPU sample from 6.1% to 2.5%.
 
 2.7.0 - 2026-10-17
 ==================

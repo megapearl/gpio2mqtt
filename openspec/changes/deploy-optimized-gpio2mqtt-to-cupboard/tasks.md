@@ -15,16 +15,16 @@
 
 ## 3. Source Release and Gitea Image Publication
 
-- [ ] 3.1 Commit the documentation, OpenSpec and helper baseline, push `master` to Gitea and GitHub, and verify both remote SHAs equal the release source commit.
-- [ ] 3.2 Archive that commit into a CPU-confined native arm64 build, publish `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2` plus `latest` and `master`, and verify the manifest, `v0.1.2` label and exact `GIT_SHA` label.
-- [ ] 3.3 Run offline module checks and `pip check` on the published arm64 image and record its digest and size in sanitized release evidence; verify no runtime compiler or production configuration is present.
+- [x] 3.1 Commit the documentation, OpenSpec and helper baseline, push `master` to Gitea and GitHub, and verify both remote SHAs equal the release source commit.
+- [x] 3.2 Archive that commit into a CPU-confined native arm64 build, publish `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2` plus `latest` and `master`, and verify the manifest, `v0.1.2` label and exact `GIT_SHA` label.
+- [x] 3.3 Run offline module checks and `pip check` on the published arm64 image and record its digest and size in sanitized release evidence; verify no runtime compiler or production configuration is present.
 
 ## 4. Portainer Deployment and Acceptance
 
-- [ ] 4.1 Capture stack 4 and its file plus rollback material on the Pi, pre-pull only the fixed `v0.1.2` image and generate a sanitized plan; verify only gpio2mqtt changes and `Env` is unchanged.
-- [ ] 4.2 Apply the update through `PUT /api/stacks/4?endpointId=2` with `prune: false` and `pullImage: false`; verify the API succeeds and every other service retains its previous image reference and container identity.
-- [ ] 4.3 Verify container health, expected image/revision, MQTT/mTLS connection, all three Home Assistant contact states, no dependency downloads or reconnect loop, and a repeat `/proc` CPU sample; document results without raw logs or secrets.
-- [ ] 4.4 Retain the previous image and saved stack for rollback, document the API rollback command and execute it only if acceptance fails; verify either continued availability of the old local image or successful restoration and repeat critical checks after any rollback.
+- [x] 4.1 Capture stack 4 and its file plus rollback material on the Pi, pre-pull only the fixed `v0.1.2` image and generate a sanitized plan; verify only gpio2mqtt changes and `Env` is unchanged.
+- [x] 4.2 Apply the update through `PUT /api/stacks/4?endpointId=2` with `prune: false` and `pullImage: false`; verify the API succeeds and every other service retains its previous image reference and container identity.
+- [x] 4.3 Verify container health, expected image/revision, MQTT/mTLS connection, all three Home Assistant contact states, no dependency downloads or reconnect loop, and a repeat `/proc` CPU sample; document results without raw logs or secrets.
+- [x] 4.4 Retain the previous image and saved stack for rollback, document the API rollback command and execute it only if acceptance fails; verify either continued availability of the old local image or successful restoration and repeat critical checks after any rollback.
 
 ## 5. Delivery
 

@@ -11,8 +11,12 @@ This fork carries a small, reproducible Raspberry Pi-oriented image based on
 | Fork release | `v0.1.2` |
 | Fixed image | `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2` |
 | Additional registry tags | `latest`, `master` (not used by the stack) |
+| Registry manifest | `sha256:54286ccb54b3c6bce8da3c5f52285394960a115bc271356556b4cf8335a1caae` |
 | Deployment architecture | `linux/arm64` |
 | Portainer | 3.1.0, stack 4, endpoint 2, service `gpio2mqtt` |
+
+Observed registry and acceptance evidence is recorded in
+[`deploy/release-v0.1.2.md`](deploy/release-v0.1.2.md).
 
 The fixed tag identifies one reviewed source revision. The image's
 `org.opencontainers.image.version` label is `v0.1.2` and its
@@ -147,12 +151,15 @@ Pi. If acceptance fails, restore the saved stack and original environment throug
 the same API, again without pull or prune:
 
 ```bash
-python3 deploy/portainer/gpio2mqtt_stack.py rollback \
+/root/.gpio2mqtt-release/venv/bin/python \
+  /root/.gpio2mqtt-release/gpio2mqtt_stack.py rollback \
   --backup /root/.gpio2mqtt-release/v0.1.2-before.json
 ```
 
-Repeat the critical container and MQTT checks after rollback. Do not delete the
-old image, rollback snapshot or any backup as part of the release.
+The helper and its minimal PyYAML venv are retained beside the snapshot, so this
+command does not depend on temporary files. Repeat the critical container and
+MQTT checks after rollback. Do not delete the old image, rollback snapshot or any
+backup as part of the release.
 
 ## Checks
 
