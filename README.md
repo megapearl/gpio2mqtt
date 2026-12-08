@@ -54,7 +54,7 @@ The cupboard-dockers deployment uses Portainer 3.1.0 and the fixed Gitea tag,
 not a floating image. See [Docker build, registry and deployment notes](DOCKER.md)
 for the API procedure, acceptance checks and rollback. The planning and delivery
 record is
-[`openspec/changes/deploy-optimized-gpio2mqtt-to-cupboard/`](openspec/changes/deploy-optimized-gpio2mqtt-to-cupboard/);
+[`openspec/changes/archive/2026-12-08-deploy-optimized-gpio2mqtt-to-cupboard/`](openspec/changes/archive/2026-12-08-deploy-optimized-gpio2mqtt-to-cupboard/);
 the observed release facts are in [`deploy/release-v0.1.2.md`](deploy/release-v0.1.2.md).
 
 ## Supported Hardware

@@ -28,5 +28,5 @@
 
 ## 5. Delivery
 
-- [ ] 5.1 Update the OpenSpec checklist and deployment documentation with the actual release digest and acceptance results, then commit and push both remotes and verify their SHAs match.
-- [ ] 5.2 Run final OpenSpec and repository checks, verify the working tree is clean and production still runs `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2`, and archive the change only after all acceptance criteria pass.
+- [x] 5.1 Update the OpenSpec checklist and deployment documentation with the actual release digest and acceptance results, then commit and push both remotes and verify their SHAs match.
+- [x] 5.2 Run final OpenSpec and repository checks, verify the working tree is clean and production still runs `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2`, and archive the change only after all acceptance criteria pass.
