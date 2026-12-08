@@ -1,6 +1,9 @@
 Unreleased
 ==========
-- Nothing!
+- Add automatic fixed-version Portainer deployment after `builddocker.sh`,
+  including rollback, Home Assistant checks and digest-pinned ARM binfmt setup.
+- Replace the obsolete upstream-reset gpio2mqtt wrapper with a maintained-fork
+  build for amd64 and arm64.
 
 v0.1.2 - 2026-12-08
 ===================

@@ -78,6 +78,64 @@ Inspect the resulting arm64 manifest and labels. Before the Portainer update,
 pull only `shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2` on the Pi; do not
 pull every image in the stack.
 
+## Automated releases with builddocker.sh
+
+After committing the intended fork source on `master`, use the maintained
+wrapper instead of the former upstream-reset workflow:
+
+```bash
+sudo /mnt/storage/projects/scripts/build-gpio2mqtt-custom-docker.sh \
+  --force --target=both
+```
+
+Pass `--tag=vX.Y.Z` when recovering from a Docker-only tag or when the next
+version cannot be inferred. The wrapper builds `linux/amd64,linux/arm64` by
+default. `builddocker.sh` installs missing ARM binfmt support through a
+fixed-digest helper image; `BINFMT_AUTO_INSTALL=false` disables that host change.
+
+The wrapper sets `POST_BUILD_DEPLOY_SCRIPT` to
+`deploy-gpio2mqtt-portainer.sh`. The hook uses the amd64 image as a disposable
+helper and performs these steps entirely through Portainer:
+
+1. Pull only the new fixed image through
+   `POST /api/endpoints/2/docker/images/create`.
+2. Save a mode-0600 stack snapshot and update only the gpio2mqtt image scalar
+   with the original `Env`, `prune: false` and `pullImage: false`.
+3. Compare all container IDs, verify health, the full OCI revision, MQTT startup
+   and all three Home Assistant contacts.
+4. Restore the saved stack and verify the old container if acceptance fails.
+
+Every release therefore updates the stack to a new **fixed version** while also
+publishing `latest` and `master`. This gives automatic updates without making a
+floating tag the deployment record. A failed hook makes the build fail.
+
+Automated-release snapshots live in `/root/.gpio2mqtt-release` on the build host.
+The earlier manual v0.1.2 snapshot, helper and venv remain on cupboard-dockers.
+See the [build and deployment runbook](https://shed-git.flissinger.com/donald/scripts/src/branch/master/GPIO2MQTT.md)
+for the hook and binfmt details.
+
+### Rollback for an automated release
+
+Set the Portainer key through the broker helper and run the existing rollback
+CLI in a release image. For example, to restore the snapshot captured before
+`v0.1.3` on shed-storage:
+
+```bash
+export PORTAINER_API_KEY="$(/mnt/storage/projects/scripts/portainer-api-key.sh)"
+docker run --rm -i --network host \
+  -e PORTAINER_API_KEY \
+  -e PYTHONPATH=/mnt/storage/projects/gpio2mqtt \
+  -v /mnt/storage/projects:/mnt/storage/projects:ro \
+  -v /root/.gpio2mqtt-release:/root/.gpio2mqtt-release \
+  shed-git.flissinger.com/donald/gpio2mqtt:v0.1.3 \
+  venv/bin/python \
+  /mnt/storage/projects/gpio2mqtt/deploy/portainer/gpio2mqtt_stack.py rollback \
+  --backup /root/.gpio2mqtt-release/v0.1.3-before.json
+```
+
+Do not use `latest` for this command: the rollback helper and snapshot belong to
+a specific release. Verify container health and MQTT afterwards.
+
 ## Runtime dependency installation
 
 The MCP23017 and serial modules supported by this fork need no runtime downloads.

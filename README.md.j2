@@ -58,8 +58,10 @@ of the baseline, not separate fork changes.
 
 ### Deployment and OpenSpec
 
-The cupboard-dockers deployment uses Portainer 3.1.0 and the fixed Gitea tag,
-not a floating image. See [Docker build, registry and deployment notes](DOCKER.md)
+The cupboard-dockers deployment uses Portainer 3.1.0 and fixed Gitea tags.
+`build-gpio2mqtt-custom-docker.sh` publishes each new fixed version plus
+`latest`/`master`, then automatically deploys that fixed version with health
+checks and rollback. See [Docker build, registry and deployment notes](DOCKER.md)
 for the API procedure, acceptance checks and rollback. The planning and delivery
 record is
 [`openspec/changes/archive/2026-12-08-deploy-optimized-gpio2mqtt-to-cupboard/`](openspec/changes/archive/2026-12-08-deploy-optimized-gpio2mqtt-to-cupboard/);
