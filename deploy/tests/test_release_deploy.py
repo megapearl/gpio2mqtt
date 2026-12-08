@@ -11,6 +11,8 @@ from deploy.portainer.release_deploy import (
     ReleaseClient,
     assert_only_target_changed,
     deploy,
+    verify_runtime,
+    wait_recreated,
 )
 
 OLD_IMAGE = "shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2"
@@ -68,15 +70,13 @@ class FakeReleaseClient:
     def container(self, endpoint_id, container_id):
         healthy = self.current_image == OLD_IMAGE or self.target_health == "healthy"
         return {
-            "Config": {"Image": self.current_image},
+            "Id": container_id,
+            "Config": {"Image": self.current_image, "Labels": {"org.opencontainers.image.revision": SHA}},
             "State": {
                 "Status": "running",
                 "Health": {"Status": "healthy" if healthy else "unhealthy"},
             },
         }
-
-    def image(self, endpoint_id, image):
-        return {"Config": {"Labels": {"org.opencontainers.image.revision": SHA}}}
 
     def logs(self, endpoint_id, container_id):
         lines = ["Connected to MQTT"]
@@ -102,6 +102,26 @@ def test_only_target_container_may_change():
         assert_only_target_changed(before, after, "gpio2mqtt")
 
 
+@pytest.mark.parametrize("version,revision,accepted", [
+    ("v0.1.3", SHA[:7], True),
+    ("v0.1.4", SHA[:7], False),
+    ("v0.1.3", "badbeef", False),
+    ("v0.1.4", SHA, True),
+])
+def test_revision_labels(version, revision, accepted):
+    client = FakeReleaseClient()
+    container = client.container(2, "fixture")
+    container["Config"]["Labels"] = {
+        "org.opencontainers.image.version": version,
+        "org.opencontainers.image.revision": revision,
+    }
+    if accepted:
+        verify_runtime(client, container, SHA)
+    else:
+        with pytest.raises(Exception, match="unexpected source revision"):
+            verify_runtime(client, container, SHA)
+
+
 def test_successful_release_uses_one_targeted_pull_and_update(tmp_path):
     client = FakeReleaseClient()
     with patch("deploy.portainer.release_deploy.check_contacts", return_value={"kitchen_backdoor": "off"}):
@@ -120,6 +140,18 @@ def test_failed_healthcheck_rolls_back_and_restores_old_image(tmp_path):
     assert len(client.update_calls) == 2
     assert client.update_calls[-1][2]["stackFileContent"] == COMPOSE
     assert client.current_image == OLD_IMAGE
+
+
+def test_recreation_waits_for_async_portainer_update():
+    client = FakeReleaseClient()
+    before = client.containers(2)
+    client.current_image = NEW_IMAGE
+    after = client.containers(2)
+    with patch.object(client, "containers", side_effect=[before, [], after]):
+        with patch("deploy.portainer.release_deploy.time.sleep") as sleep:
+            result = wait_recreated(client, "old-container", NEW_IMAGE)
+    assert result["gpio2mqtt"]["id"] == "new-container"
+    assert sleep.call_count == 2
 
 
 def test_pull_error_does_not_include_registry_error_body():

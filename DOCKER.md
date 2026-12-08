@@ -51,11 +51,11 @@ The build context excludes Git metadata, local configuration, `.env`, agent
 state and Python caches. Never rely on a bind-mounted production configuration
 as a build input.
 
-### Native arm64 publication
+### Historical v0.1.2 native arm64 publication
 
-Build the committed Git archive, not an uncommitted working tree. The current
-shed-storage buildx instance has no arm64 emulator, so the release build runs
-natively on cupboard-dockers. Confine build instructions to a temporary cgroup
+The v0.1.2 release used a committed Git archive and a native Pi build because
+shed-storage lacked an arm64 emulator. The automated release route below now
+provides amd64 and arm64 on shed-storage. For a native Pi build, confine instructions to a temporary cgroup
 on CPU 3 at one CPU and remove the nested `buildkit` cgroup afterward; do not
 start an uncapped or duplicate build.
 
@@ -101,7 +101,7 @@ helper and performs these steps entirely through Portainer:
    `POST /api/endpoints/2/docker/images/create`.
 2. Save a mode-0600 stack snapshot and update only the gpio2mqtt image scalar
    with the original `Env`, `prune: false` and `pullImage: false`.
-3. Compare all container IDs, verify health, the full OCI revision, MQTT startup
+3. Wait for asynchronous container replacement, compare all container IDs, verify health, the full OCI revision, MQTT startup
    and all three Home Assistant contacts.
 4. Restore the saved stack and verify the old container if acceptance fails.
 
@@ -110,6 +110,11 @@ publishing `latest` and `master`. This gives automatic updates without making a
 floating tag the deployment record. A failed hook makes the build fail.
 
 Automated-release snapshots live in `/root/.gpio2mqtt-release` on the build host.
+Only the disposable deployment helper runs as root to access this mode-0700
+directory; the application image retains its `mqtt_io` user. Revision validation
+uses container labels; Portainer rejects the encoded image-inspection route.
+The already-published v0.1.3 has a seven-character revision label, accepted only
+for that version; subsequent builds supply the full Git SHA.
 The earlier manual v0.1.2 snapshot, helper and venv remain on cupboard-dockers.
 See the [build and deployment runbook](https://shed-git.flissinger.com/donald/scripts/src/branch/master/GPIO2MQTT.md)
 for the hook and binfmt details.
@@ -122,7 +127,7 @@ CLI in a release image. For example, to restore the snapshot captured before
 
 ```bash
 export PORTAINER_API_KEY="$(/mnt/storage/projects/scripts/portainer-api-key.sh)"
-docker run --rm -i --network host \
+docker run --rm -i --network host --user root \
   -e PORTAINER_API_KEY \
   -e PYTHONPATH=/mnt/storage/projects/gpio2mqtt \
   -v /mnt/storage/projects:/mnt/storage/projects:ro \

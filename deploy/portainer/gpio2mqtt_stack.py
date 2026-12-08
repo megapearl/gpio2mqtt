@@ -240,7 +240,11 @@ def create_backup(
     expected_old_image: str,
     target_image: str,
 ) -> UpdatePlan:
-    if backup_path.exists():
+    try:
+        backup_exists = backup_path.exists()
+    except OSError:
+        raise DeploymentError("Unable to access the rollback snapshot location") from None
+    if backup_exists:
         raise DeploymentError(f"Rollback snapshot already exists: {backup_path}")
     snapshot = client.snapshot(stack_id)
     plan = build_update_plan(snapshot, service, expected_old_image, target_image)
@@ -299,6 +303,8 @@ def rollback_backup(client: StackClient, backup_path: Path, stack_name: str) -> 
 
 
 def _read_api_key(path: str) -> str:
+    if os.environ.get("PORTAINER_API_KEY"):
+        return os.environ["PORTAINER_API_KEY"]
     try:
         with open(path, encoding="utf-8") as key_file:
             return key_file.read().strip()

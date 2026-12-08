@@ -75,10 +75,6 @@ class ReleaseClient(StackClient):
     def container(self, endpoint_id: int, container_id: str) -> Any:
         return self._request("GET", f"/endpoints/{endpoint_id}/docker/containers/{container_id}/json")
 
-    def image(self, endpoint_id: int, image: str) -> Any:
-        encoded = urllib.parse.quote(image, safe="")
-        return self._request("GET", f"/endpoints/{endpoint_id}/docker/images/{encoded}/json")
-
     def logs(self, endpoint_id: int, container_id: str) -> str:
         with self._raw_request(
             "GET",
@@ -129,12 +125,32 @@ def wait_healthy(client: ReleaseClient, container_id: str, image: str) -> Dict[s
     raise DeploymentError("Container did not become healthy within 90 seconds")
 
 
-def verify_runtime(client: ReleaseClient, container_id: str, image: str, release_sha: str) -> None:
-    image_data = client.image(DEFAULT_ENDPOINT_ID, image)
-    labels = image_data.get("Config", {}).get("Labels", {})
-    if labels.get("org.opencontainers.image.revision") != release_sha:
+def wait_recreated(
+    client: ReleaseClient, previous_id: str, image: str
+) -> Dict[str, Dict[str, str]]:
+    """Portainer can return before Compose has replaced the container."""
+    for _ in range(36):
+        after = containers_by_name(client)
+        target = after.get(DEFAULT_SERVICE, {})
+        if target.get("id") != previous_id and target.get("image") == image:
+            return after
+        time.sleep(5)
+    raise DeploymentError("Target container was not recreated within 180 seconds")
+
+
+def verify_runtime(
+    client: ReleaseClient, container: Dict[str, Any], release_sha: str
+) -> None:
+    labels = container.get("Config", {}).get("Labels", {})
+    revision = labels.get("org.opencontainers.image.revision")
+    # v0.1.3 was published by the build wrapper with a seven-character revision.
+    legacy_revision = (
+        labels.get("org.opencontainers.image.version") == "v0.1.3"
+        and revision == release_sha[:7]
+    )
+    if revision != release_sha and not legacy_revision:
         raise DeploymentError("Running image has an unexpected source revision")
-    logs = client.logs(DEFAULT_ENDPOINT_ID, container_id)
+    logs = client.logs(DEFAULT_ENDPOINT_ID, container["Id"])
     if "Connected to MQTT" not in logs:
         raise DeploymentError("No successful MQTT connection was logged")
     for contact in CONTACTS:
@@ -198,11 +214,11 @@ def deploy(
         apply_backup(client, backup_path, DEFAULT_STACK_NAME)
         applied = True
 
-        after = containers_by_name(client)
+        after = wait_recreated(client, before[DEFAULT_SERVICE]["id"], image)
         assert_only_target_changed(before, after, DEFAULT_SERVICE)
         container_id = after[DEFAULT_SERVICE]["id"]
-        wait_healthy(client, container_id, image)
-        verify_runtime(client, container_id, image, release_sha)
+        container = wait_healthy(client, container_id, image)
+        verify_runtime(client, container, release_sha)
         states = check_contacts()
         print(
             f"DEPLOY_OK service={DEFAULT_SERVICE} image={image} "
@@ -212,12 +228,20 @@ def deploy(
         if not applied:
             raise
         try:
+            current_id = containers_by_name(client)[DEFAULT_SERVICE]["id"]
             rollback_backup(client, backup_path, DEFAULT_STACK_NAME)
-            restored = containers_by_name(client)
+            restored = wait_recreated(client, current_id, old_image)
             restored_id = restored[DEFAULT_SERVICE]["id"]
             wait_healthy(client, restored_id, old_image)
-        except Exception:
-            raise DeploymentError("Deployment failed and rollback also failed") from None
+        except Exception as rollback_exc:
+            cause = str(exc) if isinstance(exc, DeploymentError) else type(exc).__name__
+            rollback_cause = (
+                str(rollback_exc) if isinstance(rollback_exc, DeploymentError)
+                else type(rollback_exc).__name__
+            )
+            raise DeploymentError(
+                f"Deployment failed ({cause}); rollback failed ({rollback_cause})"
+            ) from None
         print(f"ROLLBACK_OK service={DEFAULT_SERVICE} image={old_image}")
         if isinstance(exc, DeploymentError):
             raise

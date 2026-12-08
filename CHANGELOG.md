@@ -1,5 +1,8 @@
 Unreleased
 ==========
+- Fix deployment-helper backup permissions, container-label revision checks and
+  asynchronous Portainer replacement waits. Support environment-based rollback
+  credentials and preserve sanitized failure causes.
 - Add automatic fixed-version Portainer deployment after `builddocker.sh`,
   including rollback, Home Assistant checks and digest-pinned ARM binfmt setup.
 - Replace the obsolete upstream-reset gpio2mqtt wrapper with a maintained-fork
