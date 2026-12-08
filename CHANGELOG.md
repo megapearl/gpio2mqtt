@@ -1,5 +1,7 @@
 Unreleased
 ==========
+- Initialize OpenSpec and document the fork delta, fixed `v0.1.2` Gitea release,
+  native arm64 publication and Portainer 3.1.0 deployment/rollback procedure.
 - Use a locked, multi-stage Docker build without a runtime compiler and add
   OCI source/version labels.
 - Batch same-interval MCP23017 polling into one GPIO register read and bound

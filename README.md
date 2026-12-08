@@ -12,6 +12,50 @@ Exposes general purpose inputs and outputs (GPIO), hardware sensors and serial d
 
 Visit the [documentation](https://mqtt-io.app/) for more detailed information.
 
+## This fork
+
+This repository is the Raspberry Pi-oriented fork of
+[`flyte/mqtt-io`](https://github.com/flyte/mqtt-io), based on upstream **2.7.0**.
+It is maintained in two places with the same `master` history:
+
+- GitHub: [`megapearl/gpio2mqtt`](https://github.com/megapearl/gpio2mqtt)
+- Gitea: [`donald/gpio2mqtt`](https://shed-git.flissinger.com/donald/gpio2mqtt)
+
+The validated production image is published as
+`shed-git.flissinger.com/donald/gpio2mqtt:v0.1.2`. The fixed `v0.1.2` tag
+identifies this fork release; `2.7.0` is the upstream application baseline.
+
+### Differences from the original author
+
+- Install RPi.GPIO, Adafruit Blinka/MCP230xx and pyserial from one complete,
+  pinned Docker dependency lock.
+- Build native extensions in a separate stage and leave GCC, build headers,
+  Poetry and APT metadata out of the runtime image.
+- Add OCI source, version and Git-revision labels and exclude local secrets and
+  configuration from the build context.
+- Read same-interval MCP23017 inputs from one 16-bit register snapshot and use
+  one executor worker per MCP23017 instance and stream.
+- Honor stream `read` and `write` independently and test all four combinations.
+- Include runtime/Docker documentation, regression tests and an OpenSpec change;
+  upstream workflows that publish to PyPI or `flyte/mqtt-io` are not restored.
+
+**Native-module compatibility:** the minimal runtime has no compiler. Add native
+module requirements to `requirements.docker.txt` and rebuild the image instead
+of compiling them at every container start. Current MCP23017 and serial paths
+need no runtime downloads; pure-Python runtime installation remains supported.
+
+Upstream 2.7.0 features such as stream reconnect, `retry_interval`, integer
+`MQTT_IO_PORT` parsing and `importlib.metadata` requirement inspection are part
+of the baseline, not separate fork changes.
+
+### Deployment and OpenSpec
+
+The cupboard-dockers deployment uses Portainer 3.1.0 and the fixed Gitea tag,
+not a floating image. See [Docker build, registry and deployment notes](DOCKER.md)
+for the API procedure, acceptance checks and rollback. The planning and delivery
+record is
+[`openspec/changes/deploy-optimized-gpio2mqtt-to-cupboard/`](openspec/changes/deploy-optimized-gpio2mqtt-to-cupboard/).
+
 ## Supported Hardware
 
 Hardware support is provided by specific GPIO, Sensor and Stream modules. It's easy to add support for new hardware and the list is growing fast.

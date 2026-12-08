@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-08
+goal: Run the validated gpio2mqtt image from shed-git.flissinger.com on
+  cupboard-dockers with documentation, acceptance evidence and rollback.
