@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "mqtt-io"
-version = "2.6.0"
+version = "2.7.0"
 description = "Expose GPIO modules (Raspberry Pi, Beaglebone, PCF8754, PiFace2 etc.), digital sensors (LM75 etc.) and serial streams to an MQTT server for remote control and monitoring."
 readme = "README.md"
 authors = ["Ellis Percival <mqtt-io@failcode.co.uk>"]
@@ -8,7 +8,7 @@ license = "MIT"
 documentation = "https://flyte.github.io/mqtt-io/"
 
 [tool.poetry.dependencies]
-python = "^3.8"
+python = ">=3.9,<4.0"
 PyYAML = "^6.0.1"
 Cerberus = "^1.3.2"
 typing-extensions = "^4.4.0"
@@ -16,10 +16,12 @@ dataclasses = { version = "^0.8", python = ">=3.6,<3.7" }
 aiomqtt = "^2.1.0"
 backoff = "^2.2.1"
 confp = "^0.4.0"
+packaging = ">=23.2"
 # Fix for poetry/docutils related bug
 docutils = "0.18.1"
 
-[tool.poetry.dev-dependencies]
+[tool.poetry.group.dev.dependencies]
+tomli = { version = "^2.0.1", python = "<3.11" }
 mock = { version = "^4.0.3", python = ">=3.6,<3.8" }
 pytest = "^6.2.2"
 tox = "^3.22.0"
@@ -36,6 +38,11 @@ ast-to-xml="^0.2.3"
 GitPython = "^3.1.15"
 semver = "^2.13.0"
 docutils = "0.18.1"
+dill = "^0.4.0"
+setuptools = "*"
+
+[tool.mypy]
+disable_error_code = ["import-untyped"]
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]
